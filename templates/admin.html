@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CleanCity Dashboard</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            font-family: Arial, sans-serif;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            background: #f2f7f2;
+            padding: 20px;
+            margin: 0;
+        }
+
+        /* Navigation Bar */
+        nav {
+            background: #1e3c72;
+            padding: 15px 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            color: white;
+            margin-bottom: 20px;
+            border-radius: 10px;
+        }
+        nav h2 { margin: 0; }
+        nav a { color: white; text-decoration: none; margin-left: 15px; font-weight: 500; }
+        nav a.logout { color: #ffcccc; font-weight: bold; }
+
+        h1 {
+            text-align: center;
+            color: #26734d;
+        }
+
+        .counter-container {
+            display: flex;
+            gap: 20px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+        .counter {
+            color: white;
+            padding: 20px;
+            width: 200px;
+            text-align: center;
+            border-radius: 10px;
+        }
+        .counter h2 { margin: 0 0 10px 0; font-size: 18px; }
+        .counter h1 { font-size: 40px; margin: 0; color: white; }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            background: white;
+            margin-top: 20px;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+        th, td {
+            border: 1px solid #ccc;
+            padding: 12px;
+            text-align: left;
+            font-size: 14px;
+            vertical-align: middle;
+        }
+        th {
+            background: #26734d;
+            color: white;
+        }
+
+        /* Status Colors */
+        .status-pending {
+            background-color: #fff3cd;
+            color: #856404;
+            padding: 6px;
+            border-radius: 5px;
+            border: 1px solid orange;
+        }
+        .status-in-progress {
+            background-color: #cce5ff;
+            color: #004085;
+            padding: 6px;
+            border-radius: 5px;
+            border: 1px solid blue;
+        }
+        .status-resolved {
+            background-color: #d4edda;
+            color: #155724;
+            padding: 6px;
+            border-radius: 5px;
+            border: 1px solid green;
+        }
+
+        /* Update form alignment */
+        .status-form {
+            display: flex;
+            gap: 6px;
+            align-items: center;
+        }
+        .status-form select {
+            padding: 6px;
+            border-radius: 5px;
+            font-size: 13px;
+        }
+        .status-form button {
+            padding: 6px 10px;
+            background: #26734d;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 13px;
+        }
+        .status-form button:hover {
+            background: #1d593b;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Navigation Bar -->
+    <nav>
+        <h2>CleanCity Dashboard</h2>
+        <div>
+            <span>👤 {{ current_user.username }} ({{ 'Admin' if current_user.is_admin else 'Citizen' }})</span>
+            <a href="/">Report Issue</a>
+            <a href="/logout" class="logout">Logout</a>
+        </div>
+    </nav>
+
+    {% if current_user.is_admin %}
+        <h1>All Waste Complaints (Admin View)</h1>
+    {% else %}
+        <h1>My Complaints — Track Status</h1>
+    {% endif %}
+
+    <!-- Counter Cards -->
+    <div class="counter-container">
+        <div class="counter" style="background: #2c3e50;">
+            <h2>Total</h2>
+            <h1>{{ total_complaints }}</h1>
+        </div>
+        <div class="counter" style="background: #c0392b;">
+            <h2>High Priority</h2>
+            <h1>{{ complaints | selectattr('priority', 'equalto', 'High') | list | length }}</h1>
+        </div>
+        <div class="counter" style="background: #f39c12;">
+            <h2>Pending</h2>
+            <h1>{{ complaints | selectattr('status', 'equalto', 'Pending') | list | length }}</h1>
+        </div>
+    </div>
+
+    <!-- FILTER BY LOCATION FORM -->
+    <form method="GET" action="/admin" style="margin-bottom: 20px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+        <input type="text" name="search_location" placeholder="Filter by Location (e.g., hassan)..."
+               value="{{ request.args.get('search_location', '') }}"
+               style="padding: 10px; border: 1px solid #ccc; border-radius: 5px; width: 300px; font-size: 16px;">
+
+        <button type="submit" style="padding: 10px 20px; background: #26734d; color: white; border: none; border-radius: 5px; cursor: pointer; font-size: 16px;">
+            Search Location
+        </button>
+
+        {% if request.args.get('search_location') %}
+            <a href="/admin" style="padding: 10px 20px; background: #e74c3c; color: white; text-decoration: none; border-radius: 5px; font-size: 16px;">
+                Clear Filter
+            </a>
+        {% endif %}
+    </form>
+
+    <!-- Data Table -->
+    <table>
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Area</th>
+                <th>Category</th>
+                <th>Location</th>
+                <th>Description</th>
+                <th>Priority</th>
+                <th>Date & Time Submitted</th>
+                <th>Days Pending</th>
+                <th>Photo</th>
+                <th>Status</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for complaint in complaints %}
+            <tr>
+                <td>{{ complaint.id }}</td>
+                <td>{{ complaint.area }}</td>
+                <td>
+                    {% if complaint.category == 'Other' %}
+                        Other: {{ complaint.other_category }}
+                    {% else %}
+                        {{ complaint.category }}
+                    {% endif %}
+                </td>
+                <td>{{ complaint.location }}</td>
+                <td>{{ complaint.description }}</td>
+                <td><strong>{{ complaint.priority }}</strong></td>
+                <td>{{ complaint.date_submitted or 'N/A' }}</td>
+                <td>{{ complaint.days_pending }} day(s)</td>
+                <td>
+                    {% if complaint.photo %}
+                        <a href="{{ url_for('static', filename='uploads/' + complaint.photo) }}" target="_blank">View Photo</a>
+                    {% else %}
+                        No Photo
+                    {% endif %}
+                </td>
+                <td>
+                    {% if current_user.is_admin %}
+                        <form action="/update_status/{{ complaint.id }}" method="POST" class="status-form">
+                            <select name="status" class="status-{{ complaint.status|lower|replace(' ', '-') }}">
+                                <option value="Pending" {% if complaint.status == 'Pending' %}selected{% endif %}>Pending</option>
+                                <option value="In Progress" {% if complaint.status == 'In Progress' %}selected{% endif %}>In Progress</option>
+                                <option value="Resolved" {% if complaint.status == 'Resolved' %}selected{% endif %}>Resolved</option>
+                            </select>
+                            <button type="submit">Update</button>
+                        </form>
+                    {% else %}
+                        <!-- Citizen Progress Tracker -->
+                        <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+                            <span style="font-size:12px; padding:4px 8px; border-radius:12px;
+                                background:#e9ecef; color:#333; border:1px solid #ccc;">
+                                1. Submitted ✅
+                            </span>
+                            <span style="font-size:12px; padding:4px 8px; border-radius:12px;
+                                background:{% if complaint.status in ['In Progress', 'Resolved'] %}#cce5ff{% else %}#f1f1f1{% endif %};
+                                color:#004085; border:1px solid blue;">
+                                2. In Progress
+                            </span>
+                            <span style="font-size:12px; padding:4px 8px; border-radius:12px;
+                                background:{% if complaint.status == 'Resolved' %}#d4edda{% else %}#f1f1f1{% endif %};
+                                color:#155724; border:1px solid green;">
+                                3. Resolved
+                            </span>
+                        </div>
+                    {% endif %}
+                </td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="10" style="text-align: center; color: #777;">No complaints found.</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <script>
+        document.querySelectorAll("select[name='status']").forEach(select => {
+            function updateColor() {
+                let status = select.value.toLowerCase().replaceAll(" ", "-");
+                select.className = "status-" + status;
+            }
+            select.addEventListener("change", updateColor);
+            updateColor();
+        });
+    </script>
+</body>
+</html>

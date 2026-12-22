@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+cleancity.db
+static/uploads/
+.vscode/
+.env
+vision-key.json
